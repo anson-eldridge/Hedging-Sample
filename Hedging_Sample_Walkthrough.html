@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hedging Sample – GNMA EBO Strategy</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --bg: #f4f6f9;
+  --white: #ffffff;
+  --navy-dark: #0f1f35;
+  --navy: #172e4d;
+  --navy-mid: #1a3a5c;
+  --steel: #2d4c6b;
+  --accent-blue: #2d6fc4;
+  --mid-blue: #4a6d8c;
+  --soft-blue: #5a7fa0;
+  --muted: #7d93aa;
+  --light-steel: #a4b8cc;
+  --pale-steel: #d0d8e0;
+  --ice: #e0e5e8;
+  --green: #2E7D32;
+  --amber: #c4903a;
+  --coral: #b5434b;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  font-family: 'DM Sans', sans-serif;
+  color: var(--navy);
+  min-height: 100vh;
+}
+
+/* ── Header ── */
+.header {
+  background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy-mid) 100%);
+  padding: 18px 32px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.header h1 {
+  font-size: 19px; font-weight: 700; color: #fff;
+  letter-spacing: 0.8px; text-transform: uppercase;
+}
+.header h1 sup { font-size: 10px; opacity: 0.5; font-weight: 400; }
+.header .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+.tab-group {
+  display: flex; border-radius: 6px; overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.15);
+}
+.tab-btn {
+  padding: 7px 20px; font-size: 11px; font-weight: 600;
+  font-family: 'DM Sans', sans-serif; border: none; cursor: pointer;
+  background: transparent; color: rgba(255,255,255,0.45);
+  transition: all 0.15s;
+}
+.tab-btn + .tab-btn { border-left: 1px solid rgba(255,255,255,0.1); }
+.tab-btn.active { background: rgba(255,255,255,0.14); color: #fff; }
+.tab-btn:hover { color: rgba(255,255,255,0.7); }
+
+/* ── Callout ── */
+.callout {
+  background: var(--white); border-bottom: 1px solid var(--pale-steel);
+  padding: 10px 32px; font-size: 11.5px;
+  font-style: italic; font-weight: 600;
+  color: var(--mid-blue); line-height: 1.55;
+}
+
+/* ── Content ── */
+.content { padding: 20px 32px 28px; }
+
+/* ── Description Cards ── */
+.desc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.desc-card {
+  background: var(--white); border-radius: 8px; padding: 14px 18px;
+  border: 1px solid var(--pale-steel);
+}
+.desc-card.blue { border-left: 3px solid var(--accent-blue); }
+.desc-card.amber { border-left: 3px solid var(--amber); }
+.desc-card .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.desc-card .card-title { font-size: 13px; font-weight: 700; color: var(--navy); }
+.desc-card p { font-size: 11px; color: var(--muted); line-height: 1.6; }
+
+.coupon-chip {
+  display: inline-flex; align-items: center;
+  font-size: 10.5px; font-weight: 700; font-family: monospace;
+  color: var(--navy); background: var(--ice);
+  border-radius: 4px; padding: 2px 8px;
+  border: 1px solid var(--pale-steel);
+}
+
+/* ── Chart card ── */
+.chart-card {
+  background: var(--white); border-radius: 8px;
+  padding: 16px 16px 10px;
+  border: 1px solid var(--pale-steel); margin-bottom: 18px;
+}
+.chart-header {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+}
+.chart-header .title { font-size: 13px; font-weight: 700; color: var(--navy); }
+.chart-header .note { font-size: 10px; color: var(--muted); }
+.chart-wrap { position: relative; height: 220px; }
+.chart-legend {
+  display: flex; justify-content: center; gap: 24px; margin-top: 8px;
+}
+.chart-legend .item { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); font-weight: 500; }
+.chart-legend .swatch { width: 14px; height: 3px; border-radius: 1.5px; }
+
+/* ── Table ── */
+.table-card {
+  background: var(--white); border-radius: 8px;
+  border: 1px solid var(--pale-steel); overflow: hidden;
+}
+.table-card table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+.table-card thead tr {
+  background: linear-gradient(135deg, var(--navy-dark), var(--navy-mid));
+}
+.table-card thead th {
+  padding: 8px 10px; color: var(--ice);
+  font-weight: 600; font-size: 10px;
+  white-space: nowrap; letter-spacing: 0.3px;
+  border-bottom: 2px solid var(--accent-blue);
+}
+.table-card tbody tr { transition: background 0.12s; }
+.table-card tbody tr:nth-child(even) { background: var(--bg); }
+.table-card tbody tr:hover { background: #edf1f7; }
+.table-card td { padding: 5px 10px; }
+.td-center { text-align: center; }
+.td-right { text-align: right; }
+.td-period { text-align: center; font-weight: 600; color: var(--muted); font-size: 10px; }
+.td-date { text-align: center; font-weight: 600; color: var(--navy); }
+.td-mono { font-family: monospace; text-align: right; }
+
+/* ── Tags ── */
+.tag {
+  display: inline-block; font-size: 9.5px; font-weight: 600;
+  border-radius: 3px; padding: 1px 7px;
+  letter-spacing: 0.2px; white-space: nowrap; color: #fff;
+}
+.tag-apply { background: var(--green); }
+.tag-lift { background: var(--coral); }
+.tag-roll { background: var(--steel); }
+.tag-adjust { background: var(--amber); }
+.tag-liftroll { background: var(--steel); }
+.tag-unhedged { background: transparent; color: var(--muted); border: 1px solid var(--pale-steel); }
+.tag-dash { color: var(--pale-steel); font-size: 10px; }
+
+/* ── Loan Level ── */
+.loan-intro { font-size: 11.5px; color: var(--muted); margin-bottom: 18px; }
+.loan-intro b { color: var(--navy); font-weight: 700; }
+
+.loan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.loan-card { background: var(--white); border-radius: 8px; border: 1px solid var(--pale-steel); overflow: hidden; }
+.loan-card-header {
+  padding: 12px 18px; display: flex; justify-content: space-between; align-items: center;
+}
+.loan-card-header.blue { background: linear-gradient(135deg, var(--accent-blue), #4a8fdc); }
+.loan-card-header.amber { background: linear-gradient(135deg, var(--amber), #d4a854); }
+.loan-card-header span { color: #fff; font-weight: 700; font-size: 14px; letter-spacing: 0.4px; }
+.loan-card-body { padding: 14px 18px 18px; }
+.loan-card-body .desc { font-size: 11px; color: var(--muted); margin-bottom: 14px; line-height: 1.55; }
+.loan-card-body .desc b { color: var(--navy); }
+
+.loan-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+.loan-table thead tr { background: var(--navy); }
+.loan-table th { padding: 6px 6px; color: var(--ice); font-weight: 600; font-size: 9.5px; }
+.loan-table tbody tr:nth-child(even) { background: var(--bg); }
+.loan-table td { padding: 5px 6px; }
+
+/* ── Timeline bar ── */
+.timeline { margin-top: 14px; }
+.timeline-label { font-size: 9px; font-weight: 600; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1.2px; }
+.timeline-bar { display: flex; gap: 1px; }
+.timeline-seg { flex: 1; text-align: center; }
+.timeline-seg .bar { height: 8px; }
+.timeline-seg .bar:first-child { border-radius: 4px 0 0 4px; }
+.timeline-seg .num { font-size: 8px; color: var(--muted); margin-top: 3px; font-weight: 500; }
+.timeline-legend { display: flex; justify-content: space-between; margin-top: 5px; font-size: 8.5px; font-weight: 600; }
+
+/* ── Summary Strip ── */
+.summary-strip {
+  margin-top: 20px;
+  background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy-mid) 100%);
+  border-radius: 8px; padding: 16px 24px;
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px;
+  border: 1px solid var(--steel);
+}
+.summary-item { text-align: center; }
+.summary-dot { width: 8px; height: 8px; border-radius: 50%; margin: 0 auto 7px; }
+.summary-item .label { color: #fff; font-weight: 700; font-size: 13px; letter-spacing: 0.3px; }
+.summary-item .sub { color: var(--light-steel); font-size: 10px; margin-top: 3px; }
+.summary-item .coupon { font-size: 11px; font-weight: 700; margin-top: 5px; font-family: monospace; }
+
+/* ── Footer ── */
+.footer {
+  border-top: 1px solid var(--pale-steel); padding: 8px 32px;
+  display: flex; justify-content: space-between; background: var(--white);
+  font-size: 9px; color: var(--muted);
+}
+.footer .conf { font-weight: 600; }
+
+/* ── View toggle ── */
+.view-portfolio, .view-loan { display: none; }
+.view-portfolio.active, .view-loan.active { display: block; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div>
+    <h1>Hedging Sample<sup>(1)</sup></h1>
+    <div class="sub">GNMA EBO Strategy — TBA Hedging Walkthrough</div>
+  </div>
+  <div class="tab-group">
+    <button class="tab-btn active" id="tab-portfolio" onclick="switchView('portfolio')">Portfolio Level</button>
+    <button class="tab-btn" id="tab-loan" onclick="switchView('loan')">Loan Level</button>
+  </div>
+</div>
+
+<!-- Callout -->
+<div class="callout">
+  If an EBO loan reperforms it can be sold (re-delivered) into a GNMA pool. Redeliveries are sold at premium prices. We hedge by shorting TBAs with coupons matching the GNMA pool coupons the redeliveries will be sold into.
+</div>
+
+<div class="content">
+
+  <!-- ════════ PORTFOLIO VIEW ════════ -->
+  <div class="view-portfolio active" id="view-portfolio">
+
+    <!-- Desc cards -->
+    <div class="desc-grid">
+      <div class="desc-card blue">
+        <div class="card-header">
+          <span class="card-title">Natural Cures</span>
+          <span class="coupon-chip">GN 6.5% TBA</span>
+        </div>
+        <p>Hedged at acquisition using 6.5% TBAs. ~$20mm forecast to cure naturally. Spotted at purchase to offset M2M exposure 1-for-1. Coupon is <b>static</b>.</p>
+      </div>
+      <div class="desc-card amber">
+        <div class="card-header">
+          <span class="card-title">Modifications</span>
+          <span class="coupon-chip">GN 6.0% TBA</span>
+        </div>
+        <p>Hedged at rate lock (delayed) using 6.0% TBAs. <b>Not</b> hedged at purchase — only when a borrower rate locks their modification. Coupon <b>may adjust</b>.</p>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="title">Portfolio UPB vs. TBA Hedge Coverage ($mm)</span>
+        <span class="note">$100mm portfolio illustration</span>
+      </div>
+      <div class="chart-wrap"><canvas id="portfolioChart"></canvas></div>
+      <div class="chart-legend">
+        <div class="item"><div class="swatch" style="background:var(--mid-blue)"></div>Portfolio UPB</div>
+        <div class="item"><div class="swatch" style="background:var(--accent-blue);background-image:repeating-linear-gradient(90deg,var(--accent-blue) 0px,var(--accent-blue) 4px,transparent 4px,transparent 7px)"></div>Natural Cure</div>
+        <div class="item"><div class="swatch" style="background:var(--amber)"></div>Mod Hedge</div>
+        <div class="item"><div class="swatch" style="background:var(--green)"></div>Total Hedge</div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th class="td-center">Period</th>
+            <th class="td-center">Date</th>
+            <th class="td-right">UPB ($mm)</th>
+            <th class="td-right">Nat. Cure</th>
+            <th class="td-center">Action</th>
+            <th class="td-right">Mod Hedge</th>
+            <th class="td-center">Action</th>
+            <th class="td-right">Total Hedge</th>
+          </tr>
+        </thead>
+        <tbody id="portfolio-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ════════ LOAN LEVEL VIEW ════════ -->
+  <div class="view-loan" id="view-loan">
+    <p class="loan-intro">Loan-level illustrations assuming <b>$100,000 UPB</b> mortgage loan. Each follows a lifecycle from acquisition through redelivery.</p>
+
+    <div class="loan-grid">
+      <!-- Natural Cure Card -->
+      <div class="loan-card">
+        <div class="loan-card-header blue">
+          <span>Natural Cure</span>
+          <span class="coupon-chip">GN 6.5% TBA</span>
+        </div>
+        <div class="loan-card-body">
+          <p class="desc">Hedged <b>immediately</b> at acquisition. Maintained by rolling month-over-month until re-delivered into GNMA pool.</p>
+          <table class="loan-table">
+            <thead><tr>
+              <th class="td-center">Pd</th><th class="td-right">TBA Hedge</th><th class="td-right">Re-delivered</th><th class="td-center">Action</th><th class="td-center">Status</th>
+            </tr></thead>
+            <tbody id="natcure-tbody"></tbody>
+          </table>
+          <div class="timeline">
+            <div class="timeline-label">Lifecycle</div>
+            <div class="timeline-bar" id="natcure-timeline"></div>
+            <div class="timeline-legend">
+              <span style="color:var(--accent-blue)">Hedged</span>
+              <span style="color:var(--green)">Sold into GNMA</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modification Card -->
+      <div class="loan-card">
+        <div class="loan-card-header amber">
+          <span>Modification</span>
+          <span class="coupon-chip">GN 6.0% TBA</span>
+        </div>
+        <div class="loan-card-body">
+          <p class="desc"><b>Unhedged</b> until borrower rate locks modification (period 2 here). Then maintained by rolling until re-delivered.</p>
+          <table class="loan-table">
+            <thead><tr>
+              <th class="td-center">Pd</th><th class="td-right">TBA Hedge</th><th class="td-right">Re-delivered</th><th class="td-center">Action</th><th class="td-center">Status</th>
+            </tr></thead>
+            <tbody id="mod-tbody"></tbody>
+          </table>
+          <div class="timeline">
+            <div class="timeline-label">Lifecycle</div>
+            <div class="timeline-bar" id="mod-timeline"></div>
+            <div class="timeline-legend">
+              <span style="color:var(--coral)">Unhedged</span>
+              <span style="color:var(--amber)">Hedged</span>
+              <span style="color:var(--green)">Sold</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary strip -->
+    <div class="summary-strip">
+      <div class="summary-item">
+        <div class="summary-dot" style="background:var(--accent-blue);box-shadow:0 0 8px rgba(45,111,196,0.4)"></div>
+        <div class="label">Natural Cures</div>
+        <div class="sub">Hedged DAY 1 at acquisition</div>
+        <div class="coupon" style="color:var(--accent-blue)">Coupon: 6.5%</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-dot" style="background:var(--amber);box-shadow:0 0 8px rgba(196,144,58,0.4)"></div>
+        <div class="label">Modifications</div>
+        <div class="sub">Hedged at rate lock (delayed)</div>
+        <div class="coupon" style="color:var(--amber)">Coupon: 6.0%</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-dot" style="background:var(--coral);box-shadow:0 0 8px rgba(181,67,75,0.4)"></div>
+        <div class="label">Liquidation / PIF</div>
+        <div class="sub">No explicit hedge required</div>
+        <div class="coupon" style="color:var(--coral)">Coupon: N/A</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <span>(1) Based on materials provided by PC</span>
+  <span class="conf">Strictly Confidential</span>
+</div>
+
+<script>
+// ── Data ──
+const portfolioData = [
+  { period:0, date:"Apr-26", upb:125.63, natCure:19.65, modHedge:0, totalHedge:19.65, natAction:"Apply Hedge", modAction:"" },
+  { period:1, date:"May-26", upb:124.42, natCure:19.65, modHedge:1.13, totalHedge:20.78, natAction:"Roll", modAction:"Apply" },
+  { period:2, date:"Jun-26", upb:123.34, natCure:19.65, modHedge:0.99, totalHedge:20.64, natAction:"Roll", modAction:"Lift / Roll" },
+  { period:3, date:"Jul-26", upb:122.17, natCure:19.65, modHedge:5.47, totalHedge:25.12, natAction:"Roll", modAction:"Adjust / Roll" },
+  { period:4, date:"Aug-26", upb:120.82, natCure:19.65, modHedge:9.40, totalHedge:29.05, natAction:"Roll", modAction:"Adjust / Roll" },
+  { period:5, date:"Sep-26", upb:114.56, natCure:19.26, modHedge:13.18, totalHedge:32.44, natAction:"Lift / Roll", modAction:"Adjust / Roll" },
+  { period:6, date:"Oct-26", upb:107.12, natCure:17.29, modHedge:12.62, totalHedge:29.91, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+  { period:7, date:"Nov-26", upb:99.66, natCure:15.33, modHedge:12.06, totalHedge:27.39, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+  { period:8, date:"Dec-26", upb:92.31, natCure:13.36, modHedge:11.36, totalHedge:24.72, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+  { period:9, date:"Jan-27", upb:85.46, natCure:11.40, modHedge:10.80, totalHedge:22.19, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+  { period:10, date:"Feb-27", upb:78.51, natCure:9.43, modHedge:10.24, totalHedge:19.67, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+  { period:11, date:"Mar-27", upb:71.79, natCure:7.66, modHedge:9.53, totalHedge:17.20, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+  { period:12, date:"Apr-27", upb:65.91, natCure:6.48, modHedge:8.97, totalHedge:15.46, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+  { period:13, date:"May-27", upb:59.90, natCure:5.31, modHedge:8.97, totalHedge:14.28, natAction:"Lift / Roll", modAction:"Roll" },
+  { period:14, date:"Jun-27", upb:54.12, natCure:4.32, modHedge:8.83, totalHedge:13.16, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+  { period:15, date:"Jul-27", upb:48.62, natCure:3.54, modHedge:8.83, totalHedge:12.37, natAction:"Lift / Roll", modAction:"Roll" },
+  { period:16, date:"Aug-27", upb:42.87, natCure:2.55, modHedge:8.83, totalHedge:11.39, natAction:"Lift / Roll", modAction:"Roll" },
+  { period:17, date:"Sep-27", upb:37.43, natCure:1.77, modHedge:8.13, totalHedge:9.90, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+  { period:18, date:"Oct-27", upb:32.57, natCure:1.57, modHedge:7.57, totalHedge:9.14, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+  { period:19, date:"Nov-27", upb:28.29, natCure:1.38, modHedge:6.45, totalHedge:7.82, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+  { period:20, date:"Dec-27", upb:24.17, natCure:1.18, modHedge:5.75, totalHedge:6.93, natAction:"Lift / Roll", modAction:"Lift / Roll" },
+];
+
+const loanNatCure = [
+  { period:0, hedge:100, redeliv:0, action:"Apply Hedge", status:"" },
+  { period:1, hedge:100, redeliv:0, action:"Roll", status:"Comes Current" },
+  { period:2, hedge:100, redeliv:0, action:"Roll", status:"Making Pmts" },
+  { period:3, hedge:100, redeliv:0, action:"Roll", status:"Making Pmts" },
+  { period:4, hedge:100, redeliv:0, action:"Roll", status:"Making Pmts" },
+  { period:5, hedge:0, redeliv:100, action:"Lift Hedge", status:"Re-delivered" },
+  { period:6, hedge:0, redeliv:0, action:"—", status:"" },
+];
+
+const loanMod = [
+  { period:0, hedge:0, redeliv:0, action:"Unhedged", status:"" },
+  { period:1, hedge:0, redeliv:0, action:"Unhedged", status:"" },
+  { period:2, hedge:100, redeliv:0, action:"Apply Hedge", status:"Mod Starts" },
+  { period:3, hedge:100, redeliv:0, action:"Roll", status:"In Process" },
+  { period:4, hedge:100, redeliv:0, action:"Roll", status:"In Process" },
+  { period:5, hedge:100, redeliv:0, action:"Roll", status:"In Process" },
+  { period:6, hedge:0, redeliv:100, action:"Lift Hedge", status:"Re-delivered" },
+  { period:7, hedge:0, redeliv:0, action:"—", status:"" },
+];
+
+// ── Helpers ──
+function tagHTML(text) {
+  if (!text) return '<span class="tag-dash">—</span>';
+  const t = text.toLowerCase();
+  let cls = 'tag-roll';
+  if (t.includes('apply')) cls = 'tag-apply';
+  else if (t === 'lift' || t === 'lift hedge') cls = 'tag-lift';
+  else if (t.includes('lift') && t.includes('roll')) cls = 'tag-liftroll';
+  else if (t.includes('adjust')) cls = 'tag-adjust';
+  else if (t.includes('unhedged')) cls = 'tag-unhedged';
+  return `<span class="tag ${cls}">${text}</span>`;
+}
+
+// ── Tab switching ──
+function switchView(v) {
+  document.getElementById('view-portfolio').classList.toggle('active', v === 'portfolio');
+  document.getElementById('view-loan').classList.toggle('active', v === 'loan');
+  document.getElementById('tab-portfolio').classList.toggle('active', v === 'portfolio');
+  document.getElementById('tab-loan').classList.toggle('active', v === 'loan');
+}
+
+// ── Build portfolio table ──
+function buildPortfolioTable() {
+  const tbody = document.getElementById('portfolio-tbody');
+  tbody.innerHTML = portfolioData.map(d => `
+    <tr>
+      <td class="td-period">${d.period}</td>
+      <td class="td-date">${d.date}</td>
+      <td class="td-mono" style="color:var(--navy)">${d.upb.toFixed(1)}</td>
+      <td class="td-mono" style="color:var(--accent-blue);font-weight:500">${d.natCure.toFixed(2)}</td>
+      <td class="td-center">${tagHTML(d.natAction)}</td>
+      <td class="td-mono" style="color:var(--amber);font-weight:500">${d.modHedge.toFixed(2)}</td>
+      <td class="td-center">${tagHTML(d.modAction)}</td>
+      <td class="td-mono" style="color:var(--green);font-weight:700">${d.totalHedge.toFixed(2)}</td>
+    </tr>
+  `).join('');
+}
+
+// ── Build loan tables ──
+function buildLoanTable(data, tbodyId, hedgeColor) {
+  const tbody = document.getElementById(tbodyId);
+  tbody.innerHTML = data.map(d => `
+    <tr>
+      <td class="td-center" style="font-weight:600;color:var(--muted)">${d.period}</td>
+      <td class="td-right" style="font-family:monospace;font-weight:500;color:${d.hedge > 0 ? hedgeColor : 'var(--pale-steel)'}">${d.hedge > 0 ? '$100k' : '$0'}</td>
+      <td class="td-right" style="font-family:monospace;font-weight:500;color:${d.redeliv > 0 ? 'var(--green)' : 'var(--pale-steel)'}">${d.redeliv > 0 ? '$100k' : '$0'}</td>
+      <td class="td-center">${tagHTML(d.action)}</td>
+      <td class="td-center" style="font-size:9px;color:var(--muted);font-style:italic">${d.status}</td>
+    </tr>
+  `).join('');
+}
+
+// ── Build timeline bars ──
+function buildTimeline(data, containerId, hedgeColor, isModCard) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = data.map((d, i) => {
+    let bg = 'var(--ice)';
+    if (d.redeliv > 0) bg = 'var(--green)';
+    else if (d.hedge > 0) bg = hedgeColor;
+    else if (d.action === 'Unhedged') bg = 'rgba(181,67,75,0.25)';
+    const radius = i === 0 ? '4px 0 0 4px' : i === data.length - 1 ? '0 4px 4px 0' : '0';
+    return `<div class="timeline-seg"><div class="bar" style="background:${bg};border-radius:${radius}"></div><div class="num">${d.period}</div></div>`;
+  }).join('');
+}
+
+// ── Chart ──
+function buildChart() {
+  const ctx = document.getElementById('portfolioChart').getContext('2d');
+  const cs = getComputedStyle(document.documentElement);
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: portfolioData.map(d => d.date),
+      datasets: [
+        {
+          label: 'Portfolio UPB',
+          data: portfolioData.map(d => d.upb),
+          borderColor: '#4a6d8c',
+          backgroundColor: 'rgba(224,229,232,0.5)',
+          fill: true,
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3,
+          order: 4,
+        },
+        {
+          label: 'Natural Cure',
+          data: portfolioData.map(d => d.natCure),
+          borderColor: '#2d6fc4',
+          borderWidth: 2,
+          borderDash: [6, 3],
+          pointRadius: 0,
+          fill: false,
+          tension: 0.3,
+          order: 3,
+        },
+        {
+          label: 'Mod Hedge',
+          data: portfolioData.map(d => d.modHedge),
+          borderColor: '#c4903a',
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: false,
+          tension: 0.3,
+          order: 2,
+        },
+        {
+          label: 'Total Hedge',
+          data: portfolioData.map(d => d.totalHedge),
+          borderColor: '#2E7D32',
+          borderWidth: 2.5,
+          pointRadius: 0,
+          fill: false,
+          tension: 0.3,
+          order: 1,
+        },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(15,31,53,0.96)',
+          titleFont: { family: "'DM Sans'", size: 12, weight: '700' },
+          bodyFont: { family: "'DM Sans'", size: 11 },
+          borderColor: '#2d4c6b',
+          borderWidth: 1,
+          cornerRadius: 8,
+          padding: 10,
+          callbacks: {
+            label: function(ctx) {
+              return `${ctx.dataset.label}: $${ctx.parsed.y.toFixed(1)}mm`;
+            },
+            afterBody: function(items) {
+              const d = portfolioData[items[0].dataIndex];
+              const ratio = d.upb > 0 ? ((d.totalHedge / d.upb) * 100).toFixed(1) : '0.0';
+              return `\nHedge Ratio: ${ratio}%`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { font: { family: "'DM Sans'", size: 9 }, color: '#7d93aa', maxTicksLimit: 8 },
+          border: { color: '#d0d8e0' }
+        },
+        y: {
+          grid: { color: '#e0e5e8', drawBorder: false },
+          ticks: {
+            font: { family: "'DM Sans'", size: 9 }, color: '#7d93aa',
+            callback: v => '$' + v
+          },
+          border: { display: false }
+        }
+      }
+    }
+  });
+}
+
+// ── Init ──
+document.addEventListener('DOMContentLoaded', () => {
+  buildPortfolioTable();
+  buildLoanTable(loanNatCure, 'natcure-tbody', 'var(--accent-blue)');
+  buildLoanTable(loanMod, 'mod-tbody', 'var(--amber)');
+  buildTimeline(loanNatCure, 'natcure-timeline', 'var(--accent-blue)', false);
+  buildTimeline(loanMod, 'mod-timeline', 'var(--amber)', true);
+  buildChart();
+});
+</script>
+
+</body>
+</html>
